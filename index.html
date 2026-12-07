@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><meta name="theme-color" content="#020704">
+<title>I LOVE YOU KHUSHI</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#020704}body{touch-action:manipulation;font-family:Arial,sans-serif}canvas{display:block;width:100vw;height:100vh;cursor:pointer}#hint{position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);font:10px/1.4 Arial,sans-serif;letter-spacing:.28em;text-transform:uppercase;color:rgba(170,255,196,.65);opacity:0;transition:opacity .9s;pointer-events:none;text-shadow:0 0 12px #00ff65}#hint.show{opacity:1}
+</style></head>
+<body><canvas id="screen"></canvas><div id="hint">click the heart</div>
+<script>
+(()=>{
+const canvas=document.getElementById('screen'),ctx=canvas.getContext('2d'),hint=document.getElementById('hint');
+const phrase='I LOVE YOU KHUSHI';
+const heartPhrases=['I LOVE YOU KHUSHI','TE AMO KHUSHI','JE T’AIME KHUSHI','ICH LIEBE DICH KHUSHI','TI AMO KHUSHI','EU TE AMO KHUSHI','SENI SEVIYORUM KHUSHI','KOCHAM CIĘ KHUSHI','JAG ÄLSKAR DIG KHUSHI','我爱你 KHUSHI','愛してる KHUSHI','사랑해 KHUSHI','मुझे तुमसे प्यार है KHUSHI'];
+const heartColors=['#ff637a','#ff8294','#f34d6b','#ff9aa8','#e94b68','#ff7187'];
+let W,H,D,cx,cy,scale,rows=[],sparks=[],burst=[],streams=[],typingCells=[],typingChars=[],typingDuration=0,rainFinishedAt=0,typingStartedAt=0,state='heart',born=0,clickedAt=0,raf=0;
+const rand=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function heartPath(x,y,s){const p=new Path2D();for(let i=0;i<=360;i++){const t=i*Math.PI/180,X=16*Math.sin(t)**3,Y=13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t),px=x+X*s,py=y-Y*s;if(i===0)p.moveTo(px,py);else p.lineTo(px,py)}p.closePath();return p}
+function buildHeart(){const f=clamp(scale*.92,10,16);ctx.font=`600 ${f}px Arial,sans-serif`;rows=[];for(let y=cy-17*scale+f;y<=cy+17*scale-f;y+=f*1.18){let x=cx-18*scale-rand(0,f*2),j=Math.floor(rand(0,heartPhrases.length)),items=[];while(x<cx+18*scale){const word=heartPhrases[j%heartPhrases.length],w=ctx.measureText(word).width;items.push({x,text:word,color:heartColors[Math.floor(rand(0,heartColors.length))]});x+=w+f*.9;j+=Math.floor(rand(1,4))}rows.push({y,items})}}
+function buildStreams(){const f=clamp(Math.min(W/54,H/42),10,17),step=Math.max(f*8.8,92),n=Math.ceil(W/step)+2;streams=[];for(let i=0;i<n;i++){streams.push({x:i*step-step*.4+rand(-10,10),speed:rand(235,315),offset:-H*rand(.7,1.05),delay:(i/(n-1))*.75+rand(0,.18),phase:rand(0,6),font:f*rand(.78,1.05),gap:f*rand(2.05,2.55),length:rand(5,8)})}}
+function setup(){D=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*D;canvas.height=H*D;ctx.setTransform(D,0,0,D,0,0);cx=W/2;cy=H*.49;scale=Math.min(W*.43/16,H*.35/17);buildHeart();sparks=Array.from({length:55},()=>({x:rand(0,W),y:rand(0,H),r:rand(.35,1.1),p:rand(0,7)}));state='heart';born=performance.now();hint.classList.remove('show')}
+function clearBG(){ctx.fillStyle='#020704';ctx.fillRect(0,0,W,H);const g=ctx.createRadialGradient(cx,cy,0,cx,cy,Math.min(W,H)*.62);g.addColorStop(0,'rgba(80,8,27,.16)');g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);for(const p of sparks){ctx.globalAlpha=.09+.12*(.5+.5*Math.sin(performance.now()*.0008+p.p));ctx.fillStyle='#ff8193';ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1}
+function drawHeart(now){const progress=clamp((now-born)/5200,0,1),f=clamp(scale*.92,10,16);ctx.save();ctx.translate(cx,cy);const b=1+Math.sin(now*.0012)*.006;ctx.scale(b,b);ctx.translate(-cx,-cy);ctx.clip(heartPath(cx,cy,scale));ctx.font=`600 ${f}px Arial,sans-serif`;ctx.textBaseline='middle';for(let i=0;i<Math.ceil(rows.length*progress);i++){const row=rows[i],a=clamp((progress*rows.length-i)*.9,0,1);for(const it of row.items){ctx.globalAlpha=a*.96;ctx.fillStyle=it.color;ctx.shadowColor=it.color;ctx.shadowBlur=4;ctx.fillText(it.text,it.x,row.y)}}ctx.restore();if(progress>=1)hint.classList.add('show')}
+function makeBurst(){burst=[];const f=clamp(scale*.92,10,16);ctx.font=`600 ${f}px Arial,sans-serif`;for(const row of rows)for(const it of row.items){const width=ctx.measureText(it.text).width;burst.push({text:it.text,x:it.x,y:row.y,vx:(it.x+width/2-cx)*rand(.65,1.5)+rand(-90,90),vy:(row.y-cy)*rand(.65,1.5)+rand(-90,90),rot:rand(-.5,.5),spin:rand(-1,1),color:it.color,size:f,alpha:1})}}
+function drawBurst(now){const t=(now-clickedAt)/1000;ctx.save();ctx.globalCompositeOperation='lighter';for(const p of burst){const x=p.x+p.vx*t*1.65,y=p.y+p.vy*t*1.65+90*t*t,alpha=clamp(1-t/1.12,0,1);ctx.save();ctx.translate(x,y);ctx.rotate(p.rot+p.spin*t);ctx.globalAlpha=alpha;ctx.font=`600 ${p.size}px Arial,sans-serif`;ctx.fillStyle=p.color;ctx.shadowColor=p.color;ctx.shadowBlur=12;ctx.fillText(p.text,0,0);ctx.restore()}ctx.restore();if(t>1.05){state='rain';clickedAt=now;buildStreams()}}
+function drawRain(now){
+const elapsed=(now-clickedAt)/1000;
+ctx.fillStyle='rgba(2,7,4,.24)';
+ctx.fillRect(0,0,W,H);
+ctx.save();
+ctx.textBaseline='middle';
+let allPassed=true;
+for(const s of streams){
+  const local=elapsed-s.delay;
+  if(local<0){allPassed=false;continue}
+  const headY=s.offset+local*s.speed;
+  const tailY=headY-(s.length-1)*s.gap;
+  if(tailY<H+30)allPassed=false;
+  for(let j=0;j<s.length;j++){
+    const y=headY-j*s.gap;
+    if(y<-30||y>H+30)continue;
+    const trail=1-j/s.length;
+    const shimmer=.88+.12*Math.sin(now*.002+s.phase+j*.42);
+    ctx.globalAlpha=trail*shimmer;
+    ctx.font=`600 ${clamp(scale*.92,10,16)}px Arial,sans-serif`;
+    ctx.fillStyle=j===0?'#ffb0bd':j<2?'#ff8294':'#ff637a';
+    ctx.shadowColor='#ff4268';
+    ctx.shadowBlur=j===0?17:8;
+    ctx.fillText(phrase,s.x,y);
+  }
+}
+ctx.restore();
+ctx.globalAlpha=1;
+if(allPassed && elapsed>1.2){
+  // Give the last falling columns a short, clean exit before typing begins.
+  rainFinishedAt=now;
+  state='clear';
+}
+}
+function drawClear(now){
+  const t=clamp((now-rainFinishedAt)/1100,0,1);
+  const eased=t*t*(3-2*t);
+  ctx.fillStyle=`rgba(2,7,4,${.18+.82*eased})`;
+  ctx.fillRect(0,0,W,H);
+  if(t>=1){state='typing';typingStartedAt=now;buildTypingGrid()}
+}
+function buildTypingGrid(){
+  const f=clamp(scale*.92,10,16);
+  ctx.font=`600 ${f}px Arial,sans-serif`;
+  ctx.textBaseline='middle';
+  const phraseWidth=ctx.measureText(phrase).width+f*1.35;
+  const rowGap=f*1.72;
+  typingCells=[];
+  let row=0;
+  for(let y=f;y<H+f;y+=rowGap){
+    const offset=(row%2)*(-phraseWidth*.34);
+    for(let x=offset;x<W;x+=phraseWidth){
+      typingCells.push({x,y,row});
+    }
+    row++;
+  }
+  typingChars=Array.from(phrase);
+  typingDuration=Math.max(7.5,typingCells.length*typingChars.length*.012);
+}
+function drawTyping(now){
+  ctx.fillStyle='#020704';
+  ctx.fillRect(0,0,W,H);
+  const elapsed=(now-typingStartedAt)/1000;
+  const f=clamp(scale*.92,10,16);
+  ctx.save();
+  ctx.font=`600 ${f}px Arial,sans-serif`;
+  ctx.textBaseline='middle';
+  ctx.textAlign='left';
+  const charsPerSecond=typingChars.length/0.78;
+  const totalChars=typingCells.length*typingChars.length;
+  const revealed=Math.min(totalChars,Math.floor(elapsed*charsPerSecond*Math.max(1,Math.ceil(W/(ctx.measureText(phrase).width+f*1.35)))));
+  for(let i=0;i<typingCells.length;i++){
+    const cell=typingCells[i];
+    const count=clamp(revealed-i*typingChars.length,0,typingChars.length);
+    if(count<=0)continue;
+    const shown=typingChars.slice(0,count).join('');
+    ctx.globalAlpha=.94;
+    ctx.fillStyle=heartColors[cell.row%heartColors.length];
+    ctx.shadowColor=ctx.fillStyle;
+    ctx.shadowBlur=8;
+    ctx.fillText(shown,cell.x,cell.y);
+  }
+  ctx.restore();
+  ctx.globalAlpha=1;
+  if(revealed>=totalChars){state='hold'}
+}
+function drawFinal(){ctx.fillStyle='#020704';ctx.fillRect(0,0,W,H);const f=clamp(scale*.92,10,16);ctx.save();ctx.font=`600 ${f}px Arial,sans-serif`;ctx.textBaseline='middle';ctx.textAlign='left';const gap=f*1.7,phraseWidth=ctx.measureText(phrase).width+f*1.5;let row=0;for(let y=f;y<H+f;y+=gap){const offset=(row%2)*(-phraseWidth*.35);for(let x=offset;x<W;x+=phraseWidth){ctx.globalAlpha=.92;ctx.fillStyle=heartColors[row%heartColors.length];ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=9;ctx.fillText(phrase,x,y)}row++}ctx.restore();ctx.globalAlpha=1;}
+function draw(now){if(state==='rain'){drawRain(now)}else if(state==='clear'){drawClear(now)}else if(state==='typing'){drawTyping(now)}else if(state==='hold'){drawFinal()}else{clearBG();if(state==='heart')drawHeart(now);else drawBurst(now)}raf=requestAnimationFrame(draw)}
+function activate(){if(state!=='heart'||performance.now()-born<5000)return;state='burst';clickedAt=performance.now();hint.classList.remove('show');makeBurst()}
+canvas.addEventListener('click',activate);canvas.addEventListener('touchend',e=>{e.preventDefault();activate()},{passive:false});addEventListener('resize',()=>{cancelAnimationFrame(raf);setup();raf=requestAnimationFrame(draw)},{passive:true});setup();raf=requestAnimationFrame(draw);
+})();
+</script></body></html>
